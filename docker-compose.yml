@@ -1,0 +1,69 @@
+name: aegis-ml
+
+networks:
+  aegis-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
+volumes:
+  eve-logs:      # journaux Suricata partages (eve.json)
+  models:        # modeles .joblib entraines sur Kaggle
+
+services:
+  # --- Conteneur 1 : la cible a proteger. Il "possede" la pile reseau. ---
+  target-app:
+    build: ./target-app
+    container_name: aegis-target
+    hostname: target
+    networks:
+      aegis-net:
+        ipv4_address: 172.30.0.10
+    ports:
+      - "5000:5000"   # application Flask visible dans le navigateur Codespaces
+
+  # --- Conteneur 2 : Suricata partage la pile reseau de la cible ---
+  #     => il voit TOUT le trafic entrant/sortant de target-app.
+  suricata:
+    image: jasonish/suricata:latest
+    container_name: aegis-suricata
+    network_mode: "service:target-app"
+    cap_add: ["NET_ADMIN", "NET_RAW", "SYS_NICE"]
+    command: ["-i", "eth0"]
+    volumes:
+      - eve-logs:/var/log/suricata
+      - ./suricata/rules/local.rules:/etc/suricata/rules/local.rules:ro
+    depends_on: [target-app]
+
+  # --- Conteneur 3 : moteur IA + IPS. Partage aussi la pile de la cible ---
+  #     => il peut poser des regles nftables qui protegent target-app.
+  aegis-engine:
+    build: ./aegis-engine
+    container_name: aegis-engine
+    network_mode: "service:target-app"
+    cap_add: ["NET_ADMIN"]
+    volumes:
+      - eve-logs:/var/log/suricata:ro
+      - models:/models:ro
+    depends_on: [suricata]
+
+  # --- Conteneur 4 : tableau de bord SOC ---
+  dashboard:
+    build: ./dashboard
+    container_name: aegis-dashboard
+    networks: [aegis-net]
+    ports:
+      - "8501:8501"
+    volumes:
+      - eve-logs:/var/log/suricata:ro
+    depends_on: [aegis-engine]
+
+  # --- Conteneur 5 : attaquant (Red Team) ---
+  redteam:
+    build: ./redteam
+    container_name: aegis-redteam
+    networks: [aegis-net]
+    cap_add: ["NET_RAW", "NET_ADMIN"]
+    depends_on: [target-app]
+    command: ["sleep", "infinity"]   # reste actif, on y lance les attaques a la main

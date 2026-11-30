@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.env
+# Datasets volumineux : ne jamais committer (ils viennent de Kaggle)
+data/*.csv
+data/*.parquet
+# Logs générés par Suricata
+*.log
+eve.json
+# Fichiers locaux de l'éditeur
+.vscode/
+.DS_Store

@@ -1,0 +1,10 @@
+# Regles de demonstration (a activer/enrichir en semaine 3).
+# Pour les charger : ajouter "local.rules" dans la section rule-files de suricata.yaml.
+
+# Detection simple d'un scan : beaucoup de SYN vers des ports differents
+alert tcp any any -> $HOME_NET any (msg:"AEGIS Possible Port Scan"; flags:S; \
+  threshold:type both, track by_src, count 20, seconds 10; sid:1000001; rev:1;)
+
+# Tentative d'injection SQL grossiere dans une requete HTTP
+alert http any any -> $HOME_NET any (msg:"AEGIS Possible SQL Injection"; \
+  http.uri; content:"'"; pcre:"/(union|select|or\s+1=1)/i"; sid:1000002; rev:1;)
