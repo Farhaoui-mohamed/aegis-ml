@@ -33,7 +33,6 @@ services:
     command: ["-i", "eth0"]
     volumes:
       - eve-logs:/var/log/suricata
-      - ./suricata/rules/local.rules:/etc/suricata/rules/local.rules:ro
     depends_on: [target-app]
 
   # --- Conteneur 3 : moteur IA + IPS. Partage aussi la pile de la cible ---
