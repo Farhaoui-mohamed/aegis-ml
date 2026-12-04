@@ -35,4 +35,4 @@ def teste_connexion(target, user, password):
 
 
 if __name__ == "__main__":
-    teste_connexion(TARGET, "labuser", "MOT_DE_PASSE_AUTORISE")
+    teste_connexion(TARGET, "labuser", "Password123")
