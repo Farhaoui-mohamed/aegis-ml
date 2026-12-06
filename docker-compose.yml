@@ -10,6 +10,8 @@ networks:
 volumes:
   eve-logs:      # journaux Suricata partages (eve.json)
   models:        # modeles .joblib entraines sur Kaggle
+  runtime-data:
+    name: aegis-ml_runtime-data
 
 services:
   # --- Conteneur 1 : la cible a proteger. Il "possede" la pile reseau. ---
@@ -46,6 +48,7 @@ services:
     volumes:
       - eve-logs:/var/log/suricata:ro
       - models:/models:ro
+      - runtime-data:/runtime
     depends_on: [suricata]
 
   # --- Conteneur 4 : tableau de bord SOC ---
@@ -57,6 +60,7 @@ services:
       - "8501:8501"
     volumes:
       - eve-logs:/var/log/suricata:ro
+      - runtime-data:/runtime:ro
     depends_on: [aegis-engine]
 
   # --- Conteneur 5 : attaquant (Red Team) ---

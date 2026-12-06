@@ -1,9 +1,14 @@
-"""Verification de la connexion SSH dans le laboratoire."""
+"""Simulation controlee de tentatives SSH echouees dans le laboratoire."""
+
+import time
 import paramiko
 from config import TARGET, SSH_PORT, assert_authorized
 
+USER = "labuser"
+NB_TENTATIVES = 10
 
-def teste_connexion(target, user, password):
+
+def tentative_ssh(target, user, password):
     assert_authorized(target)
 
     client = paramiko.SSHClient()
@@ -17,7 +22,9 @@ def teste_connexion(target, user, password):
             password=password,
             timeout=3,
             allow_agent=False,
-            look_for_keys=False
+            look_for_keys=False,
+            auth_timeout=3,
+            banner_timeout=3
         )
         print("[ssh] Connexion reussie.")
         return True
@@ -26,8 +33,8 @@ def teste_connexion(target, user, password):
         print("[ssh] Authentification refusee.")
         return False
 
-    except paramiko.SSHException as e:
-        print(f"[ssh] Erreur SSH : {e}")
+    except (paramiko.SSHException, OSError) as e:
+        print(f"[ssh] Erreur : {e}")
         return False
 
     finally:
@@ -35,4 +42,12 @@ def teste_connexion(target, user, password):
 
 
 if __name__ == "__main__":
-    teste_connexion(TARGET, "labuser", "Password123")
+    print(f"[BruteForce] {NB_TENTATIVES} tentatives vers {TARGET}:{SSH_PORT}")
+
+    for i in range(NB_TENTATIVES):
+        password = f"MotDePasseTest-{i}-Incorrect"
+        print(f"Tentative {i + 1}/{NB_TENTATIVES}")
+        tentative_ssh(TARGET, USER, password)
+        time.sleep(1)
+
+    print("[BruteForce] Simulation terminee.")

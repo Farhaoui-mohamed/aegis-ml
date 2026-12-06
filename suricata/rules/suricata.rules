@@ -5,3 +5,9 @@ alert tcp any any -> $HOME_NET !5000 (msg:"AEGIS Possible Port Scan"; flags:S; t
 
 # Detection d'une tentative d'injection SQL dans une URI HTTP
 alert http any any -> $HOME_NET any (msg:"AEGIS Possible SQL Injection"; flow:established,to_server; http.uri; content:"'"; pcre:"/(union|select|or\s+1=1)/i"; sid:1000002; rev:2;)
+
+# Detection SQL Injection dans le corps des requetes HTTP
+alert http any any -> $HOME_NET any (msg:"AEGIS Possible SQL Injection in HTTP Body"; flow:established,to_server; http.request_body; pcre:"/%27\+OR\+%271%27%3D%271/i"; sid:1000003; rev:3;)
+
+# Detection XSS dans une URI HTTP (encodee ou non)
+alert http any any -> $HOME_NET any (msg:"AEGIS Possible XSS in HTTP URI"; flow:established,to_server; http.uri.raw; pcre:"/(%3c|<)\s*script/i"; sid:1000004; rev:1;)
