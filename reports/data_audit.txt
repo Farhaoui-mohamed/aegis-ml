@@ -1,0 +1,61 @@
+======================================================================
+AEGIS-ML — RAPPORT D'AUDIT DES DONNEES (Block 4)
+======================================================================
+Fichiers analyses : 5
+
+  ../../tmp/aegis-block4-selected/part_brute_enrichi.csv
+     lignes=10  colonnes=21
+     valeurs manquantes=0  infinies=0  doublons_exacts=0
+       - BruteForce: 10
+
+  ../../tmp/aegis-block4-selected/part_dos_enrichi.csv
+     lignes=300  colonnes=21
+     valeurs manquantes=0  infinies=0  doublons_exacts=227
+       - DoS: 300
+
+  ../../tmp/aegis-block4-selected/part_normal_enrichi.csv
+     lignes=20  colonnes=21
+     valeurs manquantes=0  infinies=0  doublons_exacts=0
+       - Normal: 20
+
+  ../../tmp/aegis-block4-selected/part_scan_enrichi.csv
+     lignes=9  colonnes=21
+     valeurs manquantes=0  infinies=0  doublons_exacts=0
+       - PortScan: 9
+
+  ../../tmp/aegis-block4-selected/part_web_nouveau.csv
+     lignes=10  colonnes=21
+     valeurs manquantes=0  infinies=0  doublons_exacts=0
+       - WebAttack: 10
+
+======================================================================
+DATASET CONSOLIDE
+======================================================================
+Total des observations : 349
+Lignes avec au moins une valeur manquante/infinie : 0
+
+Repartition des classes (dataset consolide) :
+  DoS             300  (86.0 %)
+  Normal           20  (5.7 %)
+  BruteForce       10  (2.9 %)
+  WebAttack        10  (2.9 %)
+  PortScan          9  (2.6 %)
+
+Profils reseau distincts : 102 (sur 349 observations)
+Profils distincts par classe :
+  DoS            54 profils distincts
+  Normal         20 profils distincts
+  BruteForce      9 profils distincts
+  WebAttack      10 profils distincts
+  PortScan        9 profils distincts
+
+Doublons exacts dans le dataset consolide : 227
+  (conserves : voir cahier des charges — ne pas supprimer automatiquement)
+
+Caracteristiques numeriques constantes : ['tcp_syn', 'tcp_ack']
+Paires tres correlees (|r| >= 0.95) : [('pkts_envoyes', 'pkts_recus', np.float64(0.987)), ('pkts_envoyes', 'taille_moy_recu', np.float64(0.968)), ('pkts_recus', 'octets_envoyes', np.float64(0.971)), ('pkts_recus', 'octets_recus', np.float64(0.958)), ('pkts_recus', 'taille_moy_envoi', np.float64(0.978)), ('pkts_recus', 'taille_moy_recu', np.float64(0.985)), ('octets_envoyes', 'octets_recus', np.float64(0.997)), ('octets_envoyes', 'taille_moy_envoi', np.float64(0.998)), ('octets_envoyes', 'taille_moy_recu', np.float64(0.983)), ('octets_recus', 'taille_moy_envoi', np.float64(0.995)), ('octets_recus', 'taille_moy_recu', np.float64(0.979)), ('debit_octets', 'debit_pkts', np.float64(0.967)), ('taille_moy_envoi', 'taille_moy_recu', np.float64(0.984)), ('tcp_rst', 'tcp_fin', np.float64(0.956)), ('tcp_fin', 'tcp_psh', np.float64(0.986)), ('connexions_1s', 'syn_1s', np.float64(1.0))]
+
+[AVERTISSEMENT] Classes a faible effectif (< 10) : ['PortScan']
+  La validation sera fragile pour ces classes. A signaler dans le rapport.
+
+Dataset de reference ecrit : data/processed/dataset_final.csv
