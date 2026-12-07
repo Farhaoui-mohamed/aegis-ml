@@ -1,0 +1,11 @@
+duree_ms,pkts_envoyes,pkts_recus,octets_envoyes,octets_recus,debit_octets,debit_pkts,taille_moy_envoi,taille_moy_recu,port_dest,tcp_syn,tcp_rst,tcp_fin,tcp_psh,tcp_ack,app_proto,flow_state,connexions_1s,syn_1s,ports_uniques_1s,label
+2.19,7,5,665,587,571971.31,5482.15,95.0,117.4,5000,1,0,1,1,1,http,closed,2,2,1,WebAttack
+1.86,8,6,804,586,747350.67,7527.27,100.5,97.67,5000,1,0,1,1,1,http,closed,1,1,1,WebAttack
+4.05,8,6,804,586,343026.75,3454.95,100.5,97.67,5000,1,0,1,1,1,http,closed,1,1,1,WebAttack
+2.58,7,5,665,587,484702.66,4645.71,95.0,117.4,5000,1,0,1,1,1,http,closed,1,1,1,WebAttack
+4.11,7,5,665,587,304633.29,2919.81,95.0,117.4,5000,1,0,1,1,1,http,closed,2,2,1,WebAttack
+17.1,8,6,804,586,81266.83,818.51,100.5,97.67,5000,1,0,1,1,1,http,closed,1,1,1,WebAttack
+4.29,8,6,807,586,324863.25,3264.96,100.88,97.67,5000,1,0,1,1,1,http,closed,1,1,1,WebAttack
+2.03,7,5,665,587,617070.34,5914.41,95.0,117.4,5000,1,0,1,1,1,http,closed,2,2,1,WebAttack
+1.65,7,5,675,593,768107.66,7269.16,96.43,118.6,5000,1,0,1,1,1,http,closed,2,2,1,WebAttack
+1.75,7,5,644,578,698288.76,6857.17,92.0,115.6,5000,1,0,1,1,1,http,closed,1,1,1,WebAttack
