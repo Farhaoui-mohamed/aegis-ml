@@ -47,7 +47,7 @@ services:
     cap_add: ["NET_ADMIN"]
     volumes:
       - eve-logs:/var/log/suricata:ro
-      - models:/models:ro
+      - ./models:/models:ro
       - runtime-data:/runtime
     depends_on: [suricata]
 

@@ -1,0 +1,22 @@
+AEGIS-ML — Block 4 — Rapport d'evaluation (ExtraTrees)
+Predictions hors-fold (sans fuite de donnees)
+============================================================
+
+              precision    recall  f1-score   support
+
+  BruteForce       1.00      1.00      1.00        10
+         DoS       0.99      1.00      1.00       300
+      Normal       1.00      1.00      1.00        20
+    PortScan       1.00      0.78      0.88         9
+   WebAttack       1.00      1.00      1.00        10
+
+    accuracy                           0.99       349
+   macro avg       1.00      0.96      0.97       349
+weighted avg       0.99      0.99      0.99       349
+
+
+Balanced accuracy : 0.9556
+F1 macro          : 0.9743
+Temps/flux (ms)   : 0.381
+
+[AVERTISSEMENT] Classes a faible effectif : ['PortScan']. Les scores de ces classes ne prouvent pas une bonne generalisation (jeu de test trop petit).

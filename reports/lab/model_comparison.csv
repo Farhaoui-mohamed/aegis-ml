@@ -1,0 +1,5 @@
+modele,f1_macro_moyen,f1_macro_ecart_type
+ExtraTrees,0.9593,0.0815
+RandomForest,0.9331,0.0851
+LogisticRegression,0.8969,0.0701
+DecisionTree,0.8876,0.0792
