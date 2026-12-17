@@ -1,0 +1,17 @@
+{
+  "modele": "ExtraTrees",
+  "accuracy": 0.9943,
+  "balanced_accuracy": 0.9556,
+  "precision_macro": 0.9987,
+  "recall_macro": 0.9556,
+  "f1_macro": 0.9743,
+  "f1_par_classe": {
+    "BruteForce": 1.0,
+    "DoS": 0.9967,
+    "Normal": 1.0,
+    "PortScan": 0.875,
+    "WebAttack": 1.0
+  },
+  "temps_prediction_ms_par_flux": 0.381,
+  "taille_modele_ko": 1011.4
+}

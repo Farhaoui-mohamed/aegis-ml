@@ -1,0 +1,11 @@
+duree_ms,pkts_envoyes,pkts_recus,octets_envoyes,octets_recus,debit_octets,debit_pkts,taille_moy_envoi,taille_moy_recu,port_dest,tcp_syn,tcp_rst,tcp_fin,tcp_psh,tcp_ack,app_proto,flow_state,connexions_1s,syn_1s,ports_uniques_1s,label
+4039.08,11,11,2202,2471,1156.95,5.45,200.18,224.64,22,1,1,1,1,1,ssh,closed,1,1,1,BruteForce
+2155.04,12,11,2280,2471,2204.6,10.67,190.0,224.64,22,1,0,1,1,1,ssh,closed,1,1,1,BruteForce
+4048.93,11,11,2202,2471,1154.13,5.43,200.18,224.64,22,1,1,1,1,1,ssh,closed,1,1,1,BruteForce
+2151.17,12,11,2280,2471,2208.57,10.69,190.0,224.64,22,1,0,1,1,1,ssh,closed,1,1,1,BruteForce
+2151.86,12,11,2280,2471,2207.86,10.69,190.0,224.64,22,1,0,1,1,1,ssh,closed,1,1,1,BruteForce
+2150.64,12,11,2280,2471,2209.11,10.69,190.0,224.64,22,1,0,1,1,1,ssh,closed,1,1,1,BruteForce
+2153.81,12,11,2280,2471,2205.86,10.68,190.0,224.64,22,1,0,1,1,1,ssh,closed,1,1,1,BruteForce
+0.6,3,4,230,298,528000.0,7000.0,76.67,74.5,22,1,1,0,1,1,ssh,closed,1,1,1,BruteForce
+0.65,4,4,296,286,582000.0,8000.0,74.0,71.5,22,1,1,1,1,1,ssh,closed,1,1,1,BruteForce
+2149.66,12,11,2280,2471,2210.12,10.7,190.0,224.64,22,1,0,1,1,1,ssh,closed,1,1,1,BruteForce

@@ -1,0 +1,75 @@
+{
+  "nom_modele": "ExtraTrees",
+  "version_modele": "1.0.0",
+  "date_entrainement": "2026-12-07T20:41:15",
+  "caracteristiques_entree": [
+    "duree_ms",
+    "pkts_envoyes",
+    "pkts_recus",
+    "octets_envoyes",
+    "octets_recus",
+    "debit_octets",
+    "debit_pkts",
+    "taille_moy_envoi",
+    "taille_moy_recu",
+    "port_dest",
+    "tcp_syn",
+    "tcp_rst",
+    "tcp_fin",
+    "tcp_psh",
+    "tcp_ack",
+    "app_proto",
+    "flow_state",
+    "connexions_1s",
+    "syn_1s",
+    "ports_uniques_1s"
+  ],
+  "nb_caracteristiques": 20,
+  "caracteristiques_actives": [
+    "duree_ms",
+    "pkts_envoyes",
+    "pkts_recus",
+    "octets_envoyes",
+    "octets_recus",
+    "debit_octets",
+    "debit_pkts",
+    "taille_moy_envoi",
+    "taille_moy_recu",
+    "port_dest",
+    "tcp_rst",
+    "tcp_fin",
+    "tcp_psh",
+    "app_proto",
+    "connexions_1s",
+    "syn_1s",
+    "ports_uniques_1s"
+  ],
+  "caracteristiques_ignorees": [
+    "tcp_syn",
+    "tcp_ack",
+    "flow_state"
+  ],
+  "classes": [
+    "BruteForce",
+    "DoS",
+    "Normal",
+    "PortScan",
+    "WebAttack"
+  ],
+  "metriques_cv": {
+    "f1_macro_moyen": 0.9593,
+    "nb_folds": 5
+  },
+  "nb_observations_entrainement": 349,
+  "repartition_classes": {
+    "DoS": 300,
+    "Normal": 20,
+    "BruteForce": 10,
+    "WebAttack": 10,
+    "PortScan": 9
+  },
+  "avertissement_dataset": "Dataset laboratoire petit et desequilibre. Les performances ne prouvent pas une generalisation en production.",
+  "version_sklearn": "1.9.1",
+  "taille_modele_ko": 1011.4,
+  "note_coherence": "syn_1s = nombre de flux avec indicateur SYN dans la fenetre d'1 s (pas le nombre de paquets SYN). Doit rester identique entre extraction et inference."
+}

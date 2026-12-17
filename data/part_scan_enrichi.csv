@@ -1,0 +1,10 @@
+duree_ms,pkts_envoyes,pkts_recus,octets_envoyes,octets_recus,debit_octets,debit_pkts,taille_moy_envoi,taille_moy_recu,port_dest,tcp_syn,tcp_rst,tcp_fin,tcp_psh,tcp_ack,app_proto,flow_state,connexions_1s,syn_1s,ports_uniques_1s,label
+0.02,1,1,54,54,108000.0,2000.0,54.0,54.0,23,1,1,0,0,1,unknown,closed,3,3,3,PortScan
+0.03,1,1,54,54,108000.0,2000.0,54.0,54.0,8080,1,1,0,0,1,unknown,closed,9,9,9,PortScan
+0.04,2,1,108,58,166000.0,3000.0,54.0,58.0,5000,1,1,0,0,1,unknown,closed,8,8,8,PortScan
+0.03,1,1,54,54,108000.0,2000.0,54.0,54.0,3306,1,1,0,0,1,unknown,closed,7,7,7,PortScan
+0.03,1,1,54,54,108000.0,2000.0,54.0,54.0,443,1,1,0,0,1,unknown,closed,6,6,6,PortScan
+0.02,1,1,54,54,108000.0,2000.0,54.0,54.0,25,1,1,0,0,1,unknown,closed,4,4,4,PortScan
+0.02,1,1,54,54,108000.0,2000.0,54.0,54.0,21,1,1,0,0,1,unknown,closed,1,1,1,PortScan
+0.03,1,1,54,54,108000.0,2000.0,54.0,54.0,80,1,1,0,0,1,unknown,closed,5,5,5,PortScan
+0.04,2,1,108,58,166000.0,3000.0,54.0,58.0,22,1,1,0,0,1,unknown,closed,2,2,2,PortScan
