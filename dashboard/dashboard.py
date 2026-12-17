@@ -1,113 +1,75 @@
-"""Dashboard SOC AEGIS-ML : alertes Suricata et prédictions IA."""
+"""AEGIS-ML — Bloc 7 — Tableau de bord SOC (alertes, scores, MITRE, actions)."""
 import json
 import os
 import pandas as pd
 import streamlit as st
 
-EVENTS_PATH = "/runtime/events.jsonl"
+ALERTS = "/runtime/alerts.json"
+ACTIONS = "/runtime/actions.log"
 
 st.set_page_config(page_title="AEGIS-ML SOC", layout="wide")
-st.title("AEGIS-ML — Tableau de bord SOC")
-st.caption("Surveillance Suricata et classification IA des flux")
+st.title("AEGIS-ML — Centre de supervision (SOC)")
 
 
-def load_events(limit=500):
-    rows = []
-
-    if not os.path.exists(EVENTS_PATH):
+def charger_alertes():
+    if not os.path.exists(ALERTS):
         return pd.DataFrame()
-
-    with open(EVENTS_PATH, encoding="utf-8") as f:
-        for line in f:
+    lignes = []
+    with open(ALERTS) as f:
+        for l in f:
+            l = l.strip()
+            if not l:
+                continue
             try:
-                rows.append(json.loads(line))
+                lignes.append(json.loads(l))
             except json.JSONDecodeError:
                 continue
+    return pd.DataFrame(lignes)
 
-    return pd.DataFrame(rows[-limit:])
+
+def charger_actions():
+    if not os.path.exists(ACTIONS) or os.path.getsize(ACTIONS) == 0:
+        return pd.DataFrame()
+    try:
+        return pd.read_csv(ACTIONS, sep=";",
+                           names=["IP", "classe", "score", "action"])
+    except Exception:
+        return pd.DataFrame()
 
 
-df = load_events()
+df = charger_alertes()
+act = charger_actions()
 
-if df.empty:
-    st.info("Aucun événement disponible. Lancez un test depuis le conteneur redteam.")
+c1, c2, c3, c4 = st.columns(4)
+c1.metric("Alertes", len(df))
+c2.metric("Sources distinctes", df["source"].nunique() if not df.empty else 0)
+nb_bloquees = (act[act["action"].str.contains("BLOCAGE", na=False)]["IP"].nunique()
+               if not act.empty else 0)
+c3.metric("IP bloquees", nb_bloquees)
+c4.metric("Score max", f"{df['score_risque'].max():.2f}" if not df.empty else "0")
 
+if not df.empty:
+    col1, col2 = st.columns(2)
+    with col1:
+        st.subheader("Alertes par type d'attaque")
+        st.bar_chart(df["classe"].value_counts())
+    with col2:
+        st.subheader("Principales sources")
+        st.bar_chart(df["source"].value_counts().head(5))
+
+    st.subheader("Dernieres alertes")
+    cols = [c for c in ["horodatage", "source", "port", "classe",
+                        "score_risque", "mitre"] if c in df.columns]
+    st.dataframe(df[cols].iloc[::-1].head(50), use_container_width=True)
 else:
-    # Compatibilité avec les anciennes alertes sans event_type.
-    if "event_type" not in df.columns:
-        df["event_type"] = "alert"
-    else:
-        df["event_type"] = df["event_type"].fillna("alert")
+    st.info("Aucune alerte pour l'instant. Lancez une attaque depuis le conteneur redteam.")
 
-    alerts = df[df["event_type"] == "alert"].copy()
-    predictions = df[df["event_type"] == "prediction"].copy()
+st.subheader("Actions de prevention appliquees")
+if not act.empty:
+    st.dataframe(act.iloc[::-1].head(30), use_container_width=True)
+else:
+    st.info("Aucune action de prevention pour l'instant.")
 
-    col1, col2, col3, col4 = st.columns(4)
-    col1.metric("Alertes Suricata", len(alerts))
-    col2.metric("Flux classifiés par IA", len(predictions))
-    col3.metric(
-        "Alertes High",
-        (alerts["severity"] == "High").sum()
-        if "severity" in alerts else 0
-    )
-    col4.metric(
-        "Alertes Medium",
-        (alerts["severity"] == "Medium").sum()
-        if "severity" in alerts else 0
-    )
-
-    st.subheader("Dernières alertes Suricata")
-
-    if alerts.empty:
-        st.info("Aucune alerte Suricata disponible.")
-    else:
-        columns = [
-            "timestamp", "source", "destination",
-            "destination_port", "protocol", "signature",
-            "severity", "prediction", "risk_score"
-        ]
-        available = [c for c in columns if c in alerts.columns]
-        st.dataframe(
-            alerts[available].iloc[::-1],
-            use_container_width=True,
-            hide_index=True
-        )
-
-    st.subheader("Analyse IA — Modèle laboratoire")
-
-    if predictions.empty:
-        st.info("Aucune prédiction IA disponible pour le moment.")
-    else:
-        st.write("Répartition des classes prédites :")
-        st.bar_chart(predictions["prediction"].value_counts())
-
-        prediction_columns = [
-            "timestamp", "source", "destination",
-            "destination_port", "prediction", "confidence"
-        ]
-        available = [
-            c for c in prediction_columns if c in predictions.columns
-        ]
-        st.dataframe(
-            predictions[available].iloc[::-1],
-            use_container_width=True,
-            hide_index=True
-        )
-
-    st.subheader("Détails des événements")
-
-    df = df.reset_index(drop=True)
-
-    selected_index = st.selectbox(
-        "Choisir un événement",
-        options=list(range(len(df))),
-        format_func=lambda i: (
-            f"{df.iloc[i].get('timestamp', '')} — "
-            f"{df.iloc[i].get('event_type', 'alert')} — "
-            f"{df.iloc[i].get('signature', 'Classification IA')}"
-        ),
-    )
-
-    st.json(df.iloc[selected_index].to_dict())
-
-st.caption("AEGIS-ML SOC — Actualisez la page pour charger les nouveaux événements.")
+if st.button("Rafraichir"):
+    st.rerun()
+st.caption("Source des donnees : volume /runtime. Cliquez Rafraichir pour recharger.")
