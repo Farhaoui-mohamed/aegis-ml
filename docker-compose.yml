@@ -8,29 +8,36 @@ networks:
         - subnet: 172.30.0.0/24
 
 volumes:
-  eve-logs:      # journaux Suricata partages (eve.json)
-  models:        # modeles .joblib entraines sur Kaggle
+  eve-logs:
+  models:
   runtime-data:
     name: aegis-ml_runtime-data
 
 services:
-  # --- Conteneur 1 : la cible a proteger. Il "possede" la pile reseau. ---
+  # --- Cible a proteger : possede la pile reseau ---
   target-app:
     build: ./target-app
     container_name: aegis-target
     hostname: target
+    restart: unless-stopped
     networks:
       aegis-net:
         ipv4_address: 172.30.0.10
     ports:
-      - "5000:5000"   # application Flask visible dans le navigateur Codespaces
+      - "5000:5000"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:5000/')\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
 
-  # --- Conteneur 2 : Suricata partage la pile reseau de la cible ---
-  #     => il voit TOUT le trafic entrant/sortant de target-app.
+  # --- Suricata : CAPTEUR (ecrit eve.json), partage la pile de la cible ---
   suricata:
     image: jasonish/suricata:latest
     container_name: aegis-suricata
     network_mode: "service:target-app"
+    restart: unless-stopped
     cap_add: ["NET_ADMIN", "NET_RAW", "SYS_NICE"]
     command: ["-i", "eth0"]
     volumes:
@@ -38,36 +45,42 @@ services:
       - ./suricata/rules:/var/lib/suricata/rules
     depends_on: [target-app]
 
-  # --- Conteneur 3 : moteur IA + IPS. Partage aussi la pile de la cible ---
-  #     => il peut poser des regles nftables qui protegent target-app.
-  aegis-engine:
-    build: ./aegis-engine
-    container_name: aegis-engine
-    network_mode: "service:target-app"
-    cap_add: ["NET_ADMIN"]
+  # --- Dashboard : CERVEAU IA (classe les flux) + interface SOC ---
+  dashboard:
+    build: ./dashboard
+    container_name: aegis-dashboard
+    restart: unless-stopped
+    networks: [aegis-net]
+    ports: ["8501:8501"]
     volumes:
       - eve-logs:/var/log/suricata:ro
       - ./models:/models:ro
       - runtime-data:/runtime
     depends_on: [suricata]
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health')\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
 
-  # --- Conteneur 4 : tableau de bord SOC ---
-  dashboard:
-    build: ./dashboard
-    container_name: aegis-dashboard
-    networks: [aegis-net]
-    ports:
-      - "8501:8501"
+  # --- Moteur : BRAS ARME (lit les verdicts IA, bloque via nftables) ---
+  aegis-engine:
+    build: ./aegis-engine
+    container_name: aegis-engine
+    network_mode: "service:target-app"
+    restart: unless-stopped
+    cap_add: ["NET_ADMIN"]
     volumes:
-      - eve-logs:/var/log/suricata:ro
-      - runtime-data:/runtime:ro
-    depends_on: [aegis-engine]
+      - runtime-data:/runtime
+    depends_on: [dashboard]
 
-  # --- Conteneur 5 : attaquant (Red Team) ---
+  # --- Red Team : attaquant ---
   redteam:
     build: ./redteam
     container_name: aegis-redteam
+    restart: unless-stopped
     networks: [aegis-net]
     cap_add: ["NET_RAW", "NET_ADMIN"]
     depends_on: [target-app]
-    command: ["sleep", "infinity"]   # reste actif, on y lance les attaques a la main
+    command: ["sleep", "infinity"]
