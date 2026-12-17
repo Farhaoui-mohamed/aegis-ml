@@ -1,12 +1,25 @@
+# Python
 __pycache__/
 *.pyc
 .env
-# Datasets volumineux : ne jamais committer (ils viennent de Kaggle)
-data/*.csv
-data/*.parquet
-# Logs générés par Suricata
-*.log
-eve.json
-# Fichiers locaux de l'éditeur
+
+# Editeur / OS
 .vscode/
 .DS_Store
+
+# Donnees : on NE versionne QUE data/processed/dataset_final.csv (garde explicitement)
+data/*.csv
+data/backup/
+
+# Logs & runtime genere (volumes Docker)
+*.log
+eve.json
+runtime/
+
+# Dossiers/archives temporaires de livraison
+*.zip
+aegis-anomaly/
+aegis-ratelimit/
+aegis-shap/
+aegis-dispo/
+aegis-dispo-dashboard/

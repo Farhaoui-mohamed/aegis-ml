@@ -14,7 +14,7 @@ volumes:
     name: aegis-ml_runtime-data
 
 services:
-  # --- Cible a proteger : possede la pile reseau ---
+  # --- Cible a proteger : possede la pile reseau + heberge le WAF ---
   target-app:
     build: ./target-app
     container_name: aegis-target
@@ -25,6 +25,8 @@ services:
         ipv4_address: 172.30.0.10
     ports:
       - "5000:5000"
+    volumes:
+      - ./models:/models:ro          # <-- le WAF charge ici waf_model.joblib
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:5000/')\""]
       interval: 30s

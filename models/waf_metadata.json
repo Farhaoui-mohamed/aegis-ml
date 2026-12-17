@@ -1,0 +1,9 @@
+{
+  "source": "jeu synthetique integre",
+  "n_requetes": 1800,
+  "classes": [
+    "malveillant",
+    "normal"
+  ],
+  "modele": "TF-IDF(char) + LinearSVC"
+}
