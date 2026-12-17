@@ -1,14 +1,11 @@
 """
-AEGIS-ML — Bloc 5 — Moteur de detection temps reel.
+AEGIS-ML — Bloc 5 + Bloc 6 — Moteur de detection temps reel + reponse.
 
 Lit le flux eve.json de Suricata, calcule les 20 caracteristiques via le module
 PARTAGE feature_extractor, interroge le modele de deploiement via le contrat
 model_predictor.predict_flow(), calcule un score de risque, associe une technique
-MITRE ATT&CK, puis journalise l'alerte dans runtime/alerts.json.
-
-La REPONSE (blocage nftables, WAF, honeypot) est le Bloc 6 : ici on se contente
-d'un point d'extension `appliquer_reponse` laisse vide, pour garder ce module
-purement defensif et testable seul.
+MITRE ATT&CK, journalise l'alerte dans runtime/alerts.json, puis applique la
+reponse graduee (module response : blocage nftables reversible).
 
 Usage (dans le conteneur aegis-engine) :
     python engine.py
@@ -22,6 +19,7 @@ import time
 
 from feature_extractor import FlowFeatureBuilder
 from model_predictor import predict_flow, ErreurPrediction
+from response import appliquer_reponse, init_firewall
 
 EVE = os.environ.get("AEGIS_EVE", "/var/log/suricata/eve.json")
 ALERTS = os.environ.get("AEGIS_ALERTS", "/runtime/alerts.json")
@@ -36,6 +34,7 @@ MITRE = {
 }
 LAB_SUBNET = "172.30.0."
 
+
 def _pertinent(evt: dict) -> bool:
     """Ne garde que le trafic IPv4 du laboratoire, avec un port de service reel.
     Ecarte le bruit de fond IPv6 (voisinage, multicast) qui cause des faux positifs."""
@@ -48,6 +47,7 @@ def _pertinent(evt: dict) -> bool:
     if LAB_SUBNET not in src and LAB_SUBNET not in dst:  # hors labo
         return False
     return True
+
 
 # Seuil de confiance en dessous duquel on n'ouvre pas d'alerte ferme.
 SEUIL_CONFIANCE = 0.50
@@ -68,11 +68,6 @@ def ecrire_alerte(alerte: dict):
     os.makedirs(os.path.dirname(ALERTS), exist_ok=True)
     with open(ALERTS, "a") as f:
         f.write(json.dumps(alerte, ensure_ascii=False) + "\n")
-
-
-def appliquer_reponse(src_ip: str, classe: str, score: float):
-    """Point d'extension du Bloc 6 (reponse IPS graduee). Vide ici."""
-    return
 
 
 def suivre(path: str):
@@ -127,6 +122,7 @@ def traiter_evenement(evt: dict, builder: FlowFeatureBuilder):
 def main():
     print("[engine] AEGIS-ML — moteur de detection demarre.")
     builder = FlowFeatureBuilder()
+    init_firewall()                     # Bloc 6 : prepare le pare-feu nftables
     for ligne in suivre(EVE):
         try:
             evt = json.loads(ligne)
