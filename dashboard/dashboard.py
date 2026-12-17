@@ -33,7 +33,7 @@ ALERTS = os.environ.get("AEGIS_ALERTS", "/runtime/alerts.json")
 ACTIONS = os.environ.get("AEGIS_ACTIONS", "/runtime/actions.log")
 
 COULEURS = {"DoS": "#f43f5e", "PortScan": "#f59e0b", "BruteForce": "#a855f7",
-            "WebAttack": "#ec4899", "Normal": "#22c55e"}
+            "WebAttack": "#ec4899", "Anomalie": "#06b6d4", "Normal": "#22c55e"}
 PLOT_BG = "rgba(0,0,0,0)"
 
 st.set_page_config(page_title="AEGIS-ML • SOC", page_icon="🛡️",
@@ -115,10 +115,23 @@ if auto and HAS_AUTOREFRESH:
 elif auto and not HAS_AUTOREFRESH:
     st.sidebar.caption("`streamlit-autorefresh` absent.")
 
-# L'IA travaille ici
+# L'IA travaille ici (mise en cache : on ne reclasse que si eve.json a change)
 meta = ai.info_modele()
-alertes, nb_flux = ai.detecter(EVE)
-ai.ecrire_alertes(ALERTS, alertes)
+
+
+@st.cache_data(ttl=intervalle, show_spinner="Analyse des flux par l'IA...")
+def _analyser(signature):
+    a, n = ai.detecter(EVE)
+    ai.ecrire_alertes(ALERTS, a)       # verdicts transmis au moteur d'application
+    return a, n
+
+
+try:
+    _st = os.stat(EVE)
+    _sig = (round(_st.st_mtime, 1), _st.st_size)
+except FileNotFoundError:
+    _sig = (0, 0)
+alertes, nb_flux = _analyser(_sig)
 df = pd.DataFrame(alertes)
 act = charger_actions()
 if not df.empty:
@@ -162,6 +175,8 @@ sources = df["source"].nunique() if not df.empty else 0
 score_max = df["score_risque"].max() if not df.empty else 0.0
 critiques = int((df["score_risque"] >= 0.85).sum()) if not df.empty else 0
 bloquees = (act[act["action"].astype(str).str.contains("BLOCAGE", na=False)]["IP"].nunique()
+            if not act.empty else 0)
+limitees = (act[act["action"].astype(str).str.contains("LIMITATION", na=False)]["IP"].nunique()
             if not act.empty else 0)
 
 
@@ -279,13 +294,30 @@ for a in alertes[-8:][::-1]:
 st.markdown('<div class="sect">Décision de l\'IA — dernière alerte</div>', unsafe_allow_html=True)
 derniere = alertes[-1]
 proba = derniere.get("probabilites", {})
+expl = derniere.get("explication", [])
+if expl:
+    lignes = "".join(
+        f"<div style='display:flex;justify-content:space-between;font-size:0.85rem'>"
+        f"<span class='mono'>{e['variable']}</span>"
+        f"<span style='color:{'#f43f5e' if e['contribution'] >= 0 else '#22c55e'}'>"
+        f"{e['contribution']:+.2f}</span></div>"
+        for e in expl)
+    expl_html = (f"<br><b style='color:#e2e8f0'>Pourquoi (SHAP · top-3)</b>"
+                 f"<div style='margin-top:4px'>{lignes}</div>")
+elif derniere["classe"] == "Anomalie":
+    expl_html = ("<br><b style='color:#e2e8f0'>Pourquoi</b><br>"
+                 "<span style='font-size:0.85rem'>Comportement atypique "
+                 "(Isolation Forest, non supervisé)</span>")
+else:
+    expl_html = ""
 if proba:
     e1, e2 = st.columns([1, 1.5])
     e1.markdown(f"<div class='card'><b style='color:#e2e8f0'>Flux analysé</b><br>"
                 f"<span class='mono'>{derniere['source']} → port {derniere['port']}</span><br><br>"
                 f"<b style='color:{COULEURS.get(derniere['classe'],'#fff')}'>Verdict IA : {derniere['classe']}</b> "
                 f"({derniere['confiance']:.0%})<br>"
-                f"<span class='mono'>{derniere['mitre']}</span></div>", unsafe_allow_html=True)
+                f"<span class='mono'>{derniere['mitre']}</span>"
+                f"{expl_html}</div>", unsafe_allow_html=True)
     pdf = (pd.DataFrame({"classe": list(proba.keys()), "proba": list(proba.values())})
            .sort_values("proba", ascending=False))
     if HAS_PLOTLY:
@@ -307,4 +339,5 @@ else:
     st.info("Aucune action de prévention pour l'instant.")
 
 st.caption(f"AEGIS-ML SOC · IA ({modele}) · {nb_flux} flux analysés · "
-           f"{total} alertes · {bloquees} IP bloquées · Suricata = capteur")
+           f"{total} alertes · {bloquees} IP bloquées · {limitees} IP limitées · "
+           f"Suricata = capteur")

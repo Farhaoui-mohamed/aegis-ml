@@ -1,0 +1,6 @@
+{
+  "modele": "IsolationForest",
+  "entraine_sur": "trafic Normal",
+  "n_normal": 20,
+  "contamination": 0.05
+}

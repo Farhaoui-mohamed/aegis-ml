@@ -1,140 +1,119 @@
 """
-AEGIS-ML — Bloc 5 + Bloc 6 — Moteur de detection temps reel + reponse.
+AEGIS-ML — Moteur d'APPLICATION (reponse IPS graduee).
 
-Lit le flux eve.json de Suricata, calcule les 20 caracteristiques via le module
-PARTAGE feature_extractor, interroge le modele de deploiement via le contrat
-model_predictor.predict_flow(), calcule un score de risque, associe une technique
-MITRE ATT&CK, journalise l'alerte dans runtime/alerts.json, puis applique la
-reponse graduee (module response : blocage nftables reversible).
+L'IA tourne dans le dashboard (ai_detector) : c'est elle qui detecte et ecrit les
+verdicts dans runtime/alerts.json. Ce moteur ne fait plus de detection : il LIT
+les verdicts de l'IA et applique une reponse PROPORTIONNELLE au risque, car lui
+seul partage la pile reseau de la cible (necessaire pour nftables).
 
-Usage (dans le conteneur aegis-engine) :
+Reponse graduee a 3 paliers :
+    score >= 0.85            -> BLOCAGE     : drop total, IP bannie 5 min
+    0.65 <= score < 0.85     -> LIMITATION  : rate-limit (debit bride), le trafic
+                                              legitime passe, l'attaque est etranglee
+    score <  0.65            -> SURVEILLANCE: alerte seule, aucune action reseau
+
+Usage (conteneur aegis-engine) :
     python engine.py
 """
 from __future__ import annotations
 
-import collections
 import json
 import os
+import subprocess
 import time
 
-from feature_extractor import FlowFeatureBuilder
-from model_predictor import predict_flow, ErreurPrediction
-from response import appliquer_reponse, init_firewall
-
-EVE = os.environ.get("AEGIS_EVE", "/var/log/suricata/eve.json")
 ALERTS = os.environ.get("AEGIS_ALERTS", "/runtime/alerts.json")
+ACTIONS = os.environ.get("AEGIS_ACTIONS", "/runtime/actions.log")
 
-# Correspondance classe -> technique MITRE ATT&CK.
-MITRE = {
-    "PortScan": "T1046 (Network Service Discovery)",
-    "DoS": "T1499.001 (Endpoint DoS: OS Exhaustion Flood)",
-    "BruteForce": "T1110 (Brute Force)",
-    "WebAttack": "T1190 (Exploit Public-Facing Application)",
-    "Normal": "-",
-}
-LAB_SUBNET = "172.30.0."
-
-
-def _pertinent(evt: dict) -> bool:
-    """Ne garde que le trafic IPv4 du laboratoire, avec un port de service reel.
-    Ecarte le bruit de fond IPv6 (voisinage, multicast) qui cause des faux positifs."""
-    src = evt.get("src_ip", "")
-    dst = evt.get("dest_ip", "")
-    if ":" in src or ":" in dst:          # adresses IPv6 -> bruit, ignore
-        return False
-    if int(evt.get("dest_port", 0) or 0) == 0:   # pas de port de service reel
-        return False
-    if LAB_SUBNET not in src and LAB_SUBNET not in dst:  # hors labo
-        return False
-    return True
+LISTE_BLANCHE = {"172.30.0.1", "127.0.0.1"}   # passerelle, local : jamais toucher
+SEUIL_BLOCAGE = 0.85
+SEUIL_LIMITATION = 0.65
+DUREE = "300s"                                  # 5 min, expiration automatique
+TAUX_LIMITE = "10/second"                       # debit autorise avant drop
+RAFALE = "20 packets"                           # tolerance de rafale
+INTERVALLE = 5                                  # secondes entre deux lectures
+REJOURNAL = 60                                  # ne pas re-journaliser une IP avant N s
 
 
-# Seuil de confiance en dessous duquel on n'ouvre pas d'alerte ferme.
-SEUIL_CONFIANCE = 0.50
-
-# Compteur d'evenements suspects par IP (repetition -> score de risque).
-_historique = collections.defaultdict(int)
+def _nft(cmd):
+    subprocess.run(["nft"] + cmd.split(), capture_output=True, text=True)
 
 
-def score_risque(confidence: float, src_ip: str, classe: str) -> float:
-    """Combine la confiance du modele et la repetition des alertes par IP."""
-    if classe != "Normal":
-        _historique[src_ip] += 1
-    bonus_repetition = min(_historique[src_ip] / 10.0, 0.30)  # jusqu'a +0.30
-    return round(min(confidence + bonus_repetition, 1.0), 3)
+def init_firewall():
+    _nft("delete table inet aegis")   # repart propre (ignore si la table n'existe pas)
+    _nft("add table inet aegis")
+    _nft("add set inet aegis bloquees { type ipv4_addr ; flags timeout ; }")
+    _nft("add set inet aegis limitees { type ipv4_addr ; flags timeout ; }")
+    _nft("add chain inet aegis entree { type filter hook input priority 0 ; policy accept ; }")
+    # Ordre important : le blocage total prime sur la limitation.
+    _nft("add rule inet aegis entree ip saddr @bloquees drop")
+    # Limitation per-IP : chaque source a son propre quota (meter), le trafic sous le
+    # seuil passe, l'exces est jete.
+    _nft(f"add rule inet aegis entree ip saddr @limitees meter aegis_rl "
+         f"{{ ip saddr limit rate over {TAUX_LIMITE} burst {RAFALE} }} drop")
+    print("[engine] Pare-feu nftables initialise (blocage + limitation per-IP).")
 
 
-def ecrire_alerte(alerte: dict):
-    os.makedirs(os.path.dirname(ALERTS), exist_ok=True)
-    with open(ALERTS, "a") as f:
-        f.write(json.dumps(alerte, ensure_ascii=False) + "\n")
-
-
-def suivre(path: str):
-    """Suit le fichier comme `tail -f` : attend sa creation puis lit les ajouts."""
-    while not os.path.exists(path):
-        print(f"[engine] en attente de {path} ...")
-        time.sleep(2)
-    with open(path) as f:
-        f.seek(0, os.SEEK_END)
-        while True:
-            ligne = f.readline()
-            if not ligne:
-                time.sleep(0.5)
-                continue
-            yield ligne
-
-
-def traiter_evenement(evt: dict, builder: FlowFeatureBuilder):
-    """Classe un evenement flow et retourne l'alerte, ou None si trafic normal."""
-    if evt.get("event_type") != "flow":
-        return None
-    if not _pertinent(evt):
-        return None
-
-    feats = builder.build(evt)
+def _journal(ip, classe, score, action):
     try:
-        resultat = predict_flow(feats)
-    except ErreurPrediction as exc:
-        print(f"[engine] prediction impossible : {exc}")
-        return None
+        with open(ACTIONS, "a") as f:
+            f.write(f"{ip};{classe};{score:.2f};{action}\n")
+    except OSError:
+        pass
 
-    classe = resultat["prediction"]
-    confidence = resultat["confidence"]
-    if classe == "Normal" or confidence < SEUIL_CONFIANCE:
-        return None
 
-    src = evt.get("src_ip", "?")
-    score = score_risque(confidence, src, classe)
-    return {
-        "horodatage": evt.get("timestamp", ""),
-        "source": src,
-        "destination": evt.get("dest_ip", ""),
-        "port": feats["port_dest"],
-        "classe": classe,
-        "confiance": confidence,
-        "score_risque": score,
-        "mitre": MITRE.get(classe, "-"),
-        "probabilites": resultat["probabilities"],
-    }
+def lire_verdicts(path):
+    """Retourne, par IP, (score max, classe au score max) depuis alerts.json."""
+    parip = {}
+    if not os.path.exists(path):
+        return parip
+    with open(path) as f:
+        for ligne in f:
+            ligne = ligne.strip()
+            if not ligne:
+                continue
+            try:
+                a = json.loads(ligne)
+            except json.JSONDecodeError:
+                continue
+            ip = a.get("source")
+            s = float(a.get("score_risque", 0))
+            if ip and (ip not in parip or s > parip[ip][0]):
+                parip[ip] = (s, a.get("classe", "?"))
+    return parip
+
+
+def appliquer(ip, score, classe, dernier_journal, maintenant):
+    """Applique le palier correspondant au score et journalise (anti-spam)."""
+    if score >= SEUIL_BLOCAGE:
+        # Escalade : on bannit et on retire l'IP de la limitation si elle y etait.
+        _nft(f"add element inet aegis bloquees {{ {ip} timeout {DUREE} }}")
+        _nft(f"delete element inet aegis limitees {{ {ip} }}")
+        action, etiquette = f"BLOCAGE {DUREE}", f"BLOQUE {DUREE}"
+    elif score >= SEUIL_LIMITATION:
+        _nft(f"add element inet aegis limitees {{ {ip} timeout {DUREE} }}")
+        action, etiquette = f"LIMITATION {TAUX_LIMITE}", f"LIMITE a {TAUX_LIMITE}"
+    else:
+        return  # surveillance : aucune action reseau
+
+    if ip not in dernier_journal or maintenant - dernier_journal[ip] > REJOURNAL:
+        _journal(ip, classe, score, action)
+        print(f"[engine] {ip} {etiquette} ({classe}, score {score:.2f})")
+        dernier_journal[ip] = maintenant
 
 
 def main():
-    print("[engine] AEGIS-ML — moteur de detection demarre.")
-    builder = FlowFeatureBuilder()
-    init_firewall()                     # Bloc 6 : prepare le pare-feu nftables
-    for ligne in suivre(EVE):
-        try:
-            evt = json.loads(ligne)
-        except json.JSONDecodeError:
-            continue
-        alerte = traiter_evenement(evt, builder)
-        if alerte is None:
-            continue
-        ecrire_alerte(alerte)
-        print(f"[ALERTE] {alerte['source']} -> {alerte['classe']} "
-              f"(score {alerte['score_risque']}, {alerte['mitre']})")
-        appliquer_reponse(alerte["source"], alerte["classe"], alerte["score_risque"])
+    print("[engine] AEGIS-ML — moteur d'application (reponse IPS graduee) demarre.")
+    init_firewall()
+    dernier_journal = {}          # ip -> horodatage du dernier journal
+    while True:
+        verdicts = lire_verdicts(ALERTS)
+        maintenant = time.time()
+        for ip, (score, classe) in verdicts.items():
+            if ip in LISTE_BLANCHE:
+                continue
+            appliquer(ip, score, classe, dernier_journal, maintenant)
+        time.sleep(INTERVALLE)
 
 
 if __name__ == "__main__":
