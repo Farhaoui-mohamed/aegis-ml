@@ -7,7 +7,10 @@ moteur (aegis-engine) applique les blocages à partir de ces verdicts.
 """
 from __future__ import annotations
 
+import json
 import os
+import time
+import urllib.request
 from datetime import datetime
 
 import pandas as pd
@@ -31,6 +34,49 @@ except Exception:
 EVE = os.environ.get("AEGIS_EVE", "/var/log/suricata/eve.json")
 ALERTS = os.environ.get("AEGIS_ALERTS", "/runtime/alerts.json")
 ACTIONS = os.environ.get("AEGIS_ACTIONS", "/runtime/actions.log")
+TARGET_URL = os.environ.get("AEGIS_TARGET", "http://target-app:5000/")
+UPTIME_LOG = os.environ.get("AEGIS_UPTIME", "/runtime/uptime.jsonl")
+
+
+def maj_disponibilite(url=TARGET_URL, timeout=2.0):
+    """Ping le service, enregistre le point, renvoie (en_ligne, dispo%, latence_moy).
+
+    Mesure ACTIVE (le dashboard envoie une vraie requete) : prouve en direct que le
+    service reste joignable pour un client legitime, meme pendant une attaque.
+    Les points sont conserves sur une fenetre glissante de 5 minutes.
+    """
+    t0 = time.time()
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as r:
+            en_ligne = (r.status == 200)
+    except Exception:
+        en_ligne = False
+    ms = (time.time() - t0) * 1000.0
+
+    pts = []
+    try:
+        if os.path.exists(UPTIME_LOG):
+            with open(UPTIME_LOG) as f:
+                pts = f.read().splitlines()[-299:]
+        pts.append(json.dumps({"ts": time.time(), "up": int(en_ligne), "ms": round(ms, 1)}))
+        with open(UPTIME_LOG, "w") as f:
+            f.write("\n".join(pts) + "\n")
+    except OSError:
+        pts = [json.dumps({"ts": time.time(), "up": int(en_ligne), "ms": round(ms, 1)})]
+
+    recents, maintenant = [], time.time()
+    for ligne in pts:
+        try:
+            e = json.loads(ligne)
+            if maintenant - e["ts"] <= 300:
+                recents.append(e)
+        except Exception:
+            pass
+    if not recents:
+        recents = [{"up": int(en_ligne), "ms": ms}]
+    dispo = 100.0 * sum(e["up"] for e in recents) / len(recents)
+    lat = sum(e["ms"] for e in recents) / len(recents)
+    return en_ligne, dispo, lat
 
 COULEURS = {"DoS": "#f43f5e", "PortScan": "#f59e0b", "BruteForce": "#a855f7",
             "WebAttack": "#ec4899", "Anomalie": "#06b6d4", "Normal": "#22c55e"}
@@ -166,6 +212,18 @@ st.markdown(f"""
   🧠 <b>Détection par IA</b> — modèle <b>{modele}</b> ·
   {meta.get('nb_caracteristiques', 20)} caractéristiques · {len(meta.get('classes', []))} classes ·
   <b>{nb_flux}</b> flux analysés en direct dans le dashboard · Suricata = capteur uniquement.
+</div>
+""", unsafe_allow_html=True)
+
+# Disponibilité du service (mesure active, en direct)
+en_ligne, dispo_pct, lat_moy = maj_disponibilite()
+_etat = "🟢 EN LIGNE" if en_ligne else "🔴 INJOIGNABLE"
+_coul = "#22c55e" if en_ligne else "#f43f5e"
+st.markdown(f"""
+<div class="ai-strip" style="border-left:4px solid {_coul}">
+  🩺 <b style="color:{_coul}">Disponibilité du service : {_etat}</b> ·
+  <b>{dispo_pct:.1f}%</b> sur les 5 dernières minutes · latence moyenne <b>{lat_moy:.0f} ms</b> ·
+  mesure active depuis le dashboard (prouve la continuité de service pour les clients légitimes).
 </div>
 """, unsafe_allow_html=True)
 
