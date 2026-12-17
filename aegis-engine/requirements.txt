@@ -1,7 +1,4 @@
-pandas==2.2.2
+pandas
 scikit-learn==1.9.1
-joblib==1.4.2
-numpy==1.26.4
-# A ajouter en semaine 3 (plus longs a installer) :
-# xgboost==2.1.1
-# shap==0.46.0
+joblib
+numpy

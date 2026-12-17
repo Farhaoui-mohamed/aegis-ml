@@ -34,6 +34,20 @@ MITRE = {
     "WebAttack": "T1190 (Exploit Public-Facing Application)",
     "Normal": "-",
 }
+LAB_SUBNET = "172.30.0."
+
+def _pertinent(evt: dict) -> bool:
+    """Ne garde que le trafic IPv4 du laboratoire, avec un port de service reel.
+    Ecarte le bruit de fond IPv6 (voisinage, multicast) qui cause des faux positifs."""
+    src = evt.get("src_ip", "")
+    dst = evt.get("dest_ip", "")
+    if ":" in src or ":" in dst:          # adresses IPv6 -> bruit, ignore
+        return False
+    if int(evt.get("dest_port", 0) or 0) == 0:   # pas de port de service reel
+        return False
+    if LAB_SUBNET not in src and LAB_SUBNET not in dst:  # hors labo
+        return False
+    return True
 
 # Seuil de confiance en dessous duquel on n'ouvre pas d'alerte ferme.
 SEUIL_CONFIANCE = 0.50
@@ -79,6 +93,8 @@ def suivre(path: str):
 def traiter_evenement(evt: dict, builder: FlowFeatureBuilder):
     """Classe un evenement flow et retourne l'alerte, ou None si trafic normal."""
     if evt.get("event_type") != "flow":
+        return None
+    if not _pertinent(evt):
         return None
 
     feats = builder.build(evt)
